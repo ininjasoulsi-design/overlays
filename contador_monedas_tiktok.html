@@ -137,7 +137,7 @@
   let st;
   try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; }
   const HORAS = 8;   // si pasan más de 8 h sin actividad, empieza de nuevo (nuevo stream)
-  const viejo = st && st.t && (Date.now() - st.t > HORAS * 3600e3);
+  const viejo = st && (!st.t || Date.now() - st.t > HORAS * 3600e3);
   if (!st || st.inicio !== INICIO || viejo || PRUEBA || P.get('reiniciar') === '1') st = { inicio: INICIO, extra: 0, vistos: [] };
   const vistos = new Set(st.vistos);
   const save = () => { try { st.t = Date.now(); st.vistos = [...vistos].slice(-3000); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
