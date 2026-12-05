@@ -10,7 +10,7 @@
     inicio   = monedas con las que empieza el contador         (por defecto 0)
     meta     = meta de monedas (opcional, muestra barra)      (ej. meta=10000)
     usuario  = tu usuario de TikTok sin @                    (por defecto _rodri_gz_)
-    apikey   = tu clave gratuita de https://tik.tools         (necesaria para contar en vivo)
+    apikey   = (opcional) clave de tik.tools. Si no la pones, usa TikFinity Desktop (gratis) en tu PC
     prueba=1 = simula regalos cada pocos segundos para ver cómo se ve
 
   Ejemplo:
@@ -252,18 +252,27 @@
     pend.set(key, { g, timer: setTimeout(() => countGift(key, g), 5000) });
   }
   let retry = 15000;   // espera entre reintentos: crece hasta 5 min si no estás en vivo (ahorra peticiones)
+  // Fuente de datos: TikFinity Desktop (gratis, en tu misma PC) por defecto.
+  // Si pones &apikey=... usa tik.tools en su lugar.
+  const TIKFINITY = !APIKEY;
   function connect() {
-    if (!APIKEY) { setStatus(PRUEBA ? 'modo prueba' : 'falta apikey en la URL', PRUEBA); return; }
+    if (PRUEBA && TIKFINITY) { setStatus('modo prueba', true); }
     let ws;
-    try { ws = new WebSocket(`wss://api.tik.tools?uniqueId=${encodeURIComponent(USUARIO)}&apiKey=${encodeURIComponent(APIKEY)}`); }
-    catch (e) { setStatus('error de conexión'); setTimeout(connect, 15000); return; }
-    ws.onopen = () => setStatus('conectado a @' + USUARIO, true);
+    const url = TIKFINITY ? 'ws://localhost:21213/'
+      : `wss://api.tik.tools?uniqueId=${encodeURIComponent(USUARIO)}&apiKey=${encodeURIComponent(APIKEY)}`;
+    try { ws = new WebSocket(url); }
+    catch (e) { setStatus('error de conexión'); setTimeout(connect, TIKFINITY ? 5000 : 15000); return; }
+    ws.onopen = () => { logDbg('conectado a ' + (TIKFINITY ? 'TikFinity' : 'tik.tools')); setStatus('conectado', true); };
     ws.onmessage = ev => { retry = 15000;
       let m; try { m = JSON.parse(ev.data); } catch (e) { logDbg('texto: ' + String(ev.data).slice(0, 60)); return; }
       const list = Array.isArray(m) ? m : (Array.isArray(m.events) ? m.events : [m]);
       for (const it of list) handle(it);
     };
-    ws.onclose = e => { logDbg(`conexión cerrada (${e && e.code || ''}) ${e && e.reason || ''}`); setStatus('esperando LIVE de @' + USUARIO + '…'); setTimeout(connect, retry); retry = Math.min(retry * 2, 300000); };
+    ws.onclose = e => {
+      logDbg(`conexión cerrada (${e && e.code || ''}) ${e && e.reason || ''}`);
+      if (TIKFINITY) { if (!PRUEBA) setStatus('abre TikFinity Desktop…'); setTimeout(connect, 5000); }
+      else { setStatus('esperando LIVE de @' + USUARIO + '…'); setTimeout(connect, retry); retry = Math.min(retry * 2, 300000); }
+    };
     ws.onerror = () => {};
   }
   connect();
